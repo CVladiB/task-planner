@@ -7,12 +7,18 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.baranova.taskplanner.domain.TaskEntity;
 import ru.baranova.taskplanner.domain.TaskExecutionRuleEntity;
 import ru.baranova.taskplanner.dto.TaskCreateRequest;
+import ru.baranova.taskplanner.dto.TaskExecutionRuleCreateRequest;
 import ru.baranova.taskplanner.dto.TaskResponse;
 import ru.baranova.taskplanner.dto.TaskUpdateRequest;
+import ru.baranova.taskplanner.event.dto.TaskEndCronEventDto;
+import ru.baranova.taskplanner.event.dto.TaskStartCronEventDto;
 import ru.baranova.taskplanner.exception.TaskNotFoundException;
+import ru.baranova.taskplanner.exception.TypeOfConditionExecutionIncorrectNumberCronException;
 import ru.baranova.taskplanner.factory.TaskFactory;
 import ru.baranova.taskplanner.model.TaskStatus;
+import ru.baranova.taskplanner.model.TypeOfConditionExecution;
 import ru.baranova.taskplanner.repository.TaskRepository;
+import ru.baranova.taskplanner.util.CronUtil;
 
 import java.util.List;
 import java.util.Optional;
@@ -30,11 +36,18 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @Transactional
     public TaskResponse createTask(TaskCreateRequest request) {
-        TaskEntity entity = TaskFactory.fromDto(request);
+        List<TaskExecutionRuleCreateRequest> cronTaskExecutionRule = request.taskExecutionRuleList().stream()
+                .filter(rule -> rule.typeOfConditionExecution() == TypeOfConditionExecution.CRON)
+                .toList();
+        validateCronTaskExecutionRule(cronTaskExecutionRule);
+        String cronExpression = null;
+        if (!cronTaskExecutionRule.isEmpty()) {
+            cronExpression = CronUtil.extractCron(cronTaskExecutionRule.getFirst().scheduleData());
+        }
 
-        TaskEntity savedEntity = saveEntity(entity);
+        TaskEntity savedEntity = saveEntity(TaskFactory.fromDto(request));
 
-        publisher.publishEvent(savedEntity);
+        publishEventAfterCreate(cronExpression, savedEntity);
 
         return TaskFactory.toDto(savedEntity);
     }
@@ -81,6 +94,7 @@ public class TaskServiceImpl implements TaskService {
 
         if (TaskStatus.DISABLED.equals(status) || TaskStatus.PAUSED.equals(status)) {
             disableTaskExecutionRule(savedEntity);
+            publishEventAfterChangeStatus(savedEntity);
         }
         if (TaskStatus.ACTIVE.equals(status)) {
             enableTaskExecutionRule(savedEntity);
@@ -179,7 +193,7 @@ public class TaskServiceImpl implements TaskService {
         taskEntity.getExecutionRuleList()
                 .stream()
                 .map(TaskExecutionRuleEntity::getId)
-                .forEach(taskExecutionRuleStatusConsumer::accept);
+                .forEach(taskExecutionRuleStatusConsumer);
     }
 
     private void disableTaskExecutionRule(TaskEntity taskEntity) {
@@ -192,6 +206,26 @@ public class TaskServiceImpl implements TaskService {
         changeTaskExecutionRuleStatusActive(
                 taskEntity,
                 uuid -> taskExecutionRuleService.updateTaskExecutionRuleStatusActive(uuid, true));
+    }
+
+    private void publishEventAfterChangeStatus(TaskEntity savedEntity) {
+        savedEntity.getExecutionRuleList().stream()
+                .filter(rule ->
+                        rule.getTypeOfConditionExecution() == TypeOfConditionExecution.CRON)
+                .findFirst()
+                .ifPresent(e ->
+                        publisher.publishEvent(new TaskEndCronEventDto(savedEntity.getId())));
+    }
+
+    private void publishEventAfterCreate(String cronExpression, TaskEntity savedEntity) {
+        Optional.ofNullable(cronExpression)
+                .ifPresent(c -> publisher.publishEvent(new TaskStartCronEventDto(savedEntity.getId(), c)));
+    }
+
+    private void validateCronTaskExecutionRule(List<TaskExecutionRuleCreateRequest> cronTaskExecutionRule) {
+        if (cronTaskExecutionRule.size() > 1) {
+            throw new TypeOfConditionExecutionIncorrectNumberCronException();
+        }
     }
 
 }

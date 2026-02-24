@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
-import ru.baranova.taskplanner.event.dto.TaskEventDto;
 
 import java.util.UUID;
 
@@ -18,7 +17,7 @@ public class TaskEventApplicationEventProducer implements TaskEventProducer {
 
     @Override
     public void sendTaskEvent(UUID taskId) {
-        publisher.publishEvent(new TaskEventDto(taskId));
+        publisher.publishEvent(taskId);
     }
 
 }

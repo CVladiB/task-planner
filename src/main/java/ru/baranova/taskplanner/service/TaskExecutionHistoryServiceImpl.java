@@ -38,14 +38,14 @@ public class TaskExecutionHistoryServiceImpl implements TaskExecutionHistoryServ
 
     @Override
     @Transactional
-    public TaskExecutionHistoryResponse updateTaskExecutionHistoryToFinish(UUID id, String successResult) {
-        return updateTaskExecutionHistoryToFinish(id, ExecutionStatus.SUCCESS, successResult);
+    public void updateTaskExecutionHistoryToFinish(UUID id, String successResult) {
+        updateTaskExecutionHistoryToFinish(id, ExecutionStatus.SUCCESS, successResult);
     }
 
     @Override
     @Transactional
-    public TaskExecutionHistoryResponse updateTaskExecutionHistoryToFinish(UUID id, Throwable exception) {
-        return updateTaskExecutionHistoryToFinish(id, ExecutionStatus.FAILED, exception.getMessage());
+    public void updateTaskExecutionHistoryToFinish(UUID id, Throwable exception) {
+        updateTaskExecutionHistoryToFinish(id, ExecutionStatus.FAILED, exception.getMessage());
     }
 
     private TaskExecutionHistoryEntity saveEntity(TaskExecutionHistoryEntity entity) {
@@ -56,13 +56,13 @@ public class TaskExecutionHistoryServiceImpl implements TaskExecutionHistoryServ
         return repository.findAllByTaskId(taskId, pageable);
     }
 
-    private TaskExecutionHistoryResponse updateTaskExecutionHistoryToFinish(UUID id,
-                                                                            ExecutionStatus status,
-                                                                            String result) {
+    private void updateTaskExecutionHistoryToFinish(UUID id,
+                                                    ExecutionStatus status,
+                                                    String result) {
         TaskExecutionHistoryEntity entity = getEntityById(id);
         entity.setExecutionStatus(status);
         entity.setResult(result);
-        return TaskExecutionHistoryFactory.toDto(saveEntity(entity));
+        saveEntity(entity);
     }
 
     private TaskExecutionHistoryEntity getEntityById(UUID id) {

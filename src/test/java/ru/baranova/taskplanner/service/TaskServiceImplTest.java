@@ -38,7 +38,6 @@ class TaskServiceImplTest {
     private TaskUpdateRequest updateRequest;
     private TaskResponse taskResponse;
     private TaskEntity taskEntity;
-    private TaskExecutionRuleEntity ruleEntity;
 
     @Mock
     private TaskRepository repository;
@@ -80,7 +79,7 @@ class TaskServiceImplTest {
         taskEntity.setExecutionStrategy(createRequest.executionStrategy());
         taskEntity.setTaskType(createRequest.taskType());
 
-        ruleEntity = new TaskExecutionRuleEntity();
+        TaskExecutionRuleEntity ruleEntity = new TaskExecutionRuleEntity();
         ruleEntity.setId(UUID.randomUUID());
         ruleEntity.setTask(taskEntity);
 

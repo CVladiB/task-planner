@@ -17,9 +17,9 @@ public interface TaskExecutionHistoryService {
     Page<TaskExecutionHistoryResponse> readAllTaskExecutionHistoryByTaskId(UUID taskId, Pageable pageable);
 
     @Transactional
-    TaskExecutionHistoryResponse updateTaskExecutionHistoryToFinish(UUID id, String successResult);
+    void updateTaskExecutionHistoryToFinish(UUID id, String successResult);
 
     @Transactional
-    TaskExecutionHistoryResponse updateTaskExecutionHistoryToFinish(UUID id, Throwable exception);
+    void updateTaskExecutionHistoryToFinish(UUID id, Throwable exception);
 
 }
